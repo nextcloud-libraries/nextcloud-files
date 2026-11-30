@@ -83,6 +83,10 @@ export abstract class Node {
 	 * Get the encoded source url to this object for requests purposes
 	 */
 	get encodedSource(): string {
+		// A blob URL is an origin and a UUID, with nothing to encode
+		if (this.source.startsWith('blob:')) {
+			return this.source
+		}
 		const { origin } = new URL(this.source)
 		return origin + encodePath(this.source.slice(origin.length))
 	}
@@ -261,9 +265,11 @@ export abstract class Node {
 	get path(): string {
 		// Extract the path part from the source URL
 		// e.g. https://cloud.domain.com/remote.php/dav/files/username/Path/To/File.txt
-		const idx = this.source.indexOf('://')
-		const protocol = this.source.slice(0, idx) // e.g. https
-		const remainder = this.source.slice(idx + 3) // e.g. cloud.domain.com/remote.php/dav/files/username/Path/To/File.txt
+		// A blob URL is read as the http(s) URL it wraps, e.g. https://cloud.domain.com/<uuid>
+		const href = this.source.replace(/^blob:/, '')
+		const idx = href.indexOf('://')
+		const protocol = href.slice(0, idx) // e.g. https
+		const remainder = href.slice(idx + 3) // e.g. cloud.domain.com/remote.php/dav/files/username/Path/To/File.txt
 
 		const slashIndex = remainder.indexOf('/')
 		const host = remainder.slice(0, slashIndex) // e.g. cloud.domain.com

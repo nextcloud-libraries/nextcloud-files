@@ -148,7 +148,7 @@ describe('File data change', () => {
 		})
 		expect(() => {
 			file.move('ftp://cloud.domain.com/remote.php/dav/files/emma/Pictures/picture-old.jpg')
-		}).toThrowError('Invalid source format, only http(s) is supported')
+		}).toThrowError('Invalid source format, only http(s) and blob URLs are supported')
 	})
 
 	test('Moving a file to a different folder with root', () => {

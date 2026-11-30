@@ -112,8 +112,10 @@ export function validateData(data: NodeData, davService: RegExp) {
 		throw new Error('Invalid source format, source must be a valid URL')
 	}
 
-	if (!data.source.startsWith('http')) {
-		throw new Error('Invalid source format, only http(s) is supported')
+	// A blob URL stands for bytes the page holds, such as a file converted in
+	// the browser, and carries the origin of the page that made it
+	if (!data.source.startsWith('http') && !data.source.startsWith('blob:http')) {
+		throw new Error('Invalid source format, only http(s) and blob URLs are supported')
 	}
 
 	if (!data.root) {

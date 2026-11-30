@@ -371,7 +371,13 @@ describe('Sanity checks', () => {
 			root: '/files/emma',
 			mime: 'image/jpeg',
 			owner: 'emma',
-		})).toThrowError('Invalid source format, only http(s) is supported')
+		})).toThrowError('Invalid source format, only http(s) and blob URLs are supported')
+		expect(() => new File({
+			source: 'blob:ftp://remote.php/550e8400-e29b-41d4-a716-446655440000',
+			root: '/',
+			mime: 'application/pdf',
+			owner: null,
+		})).toThrowError('Invalid source format, only http(s) and blob URLs are supported')
 	})
 
 	test('Invalid displayname', () => {
@@ -962,5 +968,30 @@ describe('Attributes update', () => {
 		}).toThrowError()
 		// The owner is still the original one
 		expect(file?.owner).toBe('emma')
+	})
+})
+
+// Bytes the page holds, such as a mail converted to a PDF in the browser
+describe('Blob source', () => {
+	const source = 'blob:https://cloud.domain.com/550e8400-e29b-41d4-a716-446655440000'
+	const file = new File({
+		source,
+		root: '/',
+		displayname: 'invoice.eml',
+		mime: 'application/pdf',
+		owner: null,
+	})
+
+	test('is kept as it is', () => {
+		expect(file.source).toBe(source)
+		expect(file.encodedSource).toBe(source)
+	})
+
+	test('has its UUID as its name and its path', () => {
+		expect(file.basename).toBe('550e8400-e29b-41d4-a716-446655440000')
+		expect(file.displayname).toBe('invoice.eml')
+		expect(file.path).toBe('/550e8400-e29b-41d4-a716-446655440000')
+		expect(file.dirname).toBe('/')
+		expect(file.isDavResource).toBe(false)
 	})
 })
