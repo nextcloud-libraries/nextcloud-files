@@ -72,7 +72,7 @@
     "@nextcloud/typings": "^1.10.0",
     "@nextcloud/vite-config": "^2.5.4",
     "@types/node": "^24.19.4",
-    "@vitest/coverage-istanbul": "^4.1.11",
+    "@vitest/coverage-istanbul": "^4.1.12",
     "fast-xml-parser": "^5.12.1",
     "jsdom": "^27.4.0",
     "tslib": "^2.9.1",
