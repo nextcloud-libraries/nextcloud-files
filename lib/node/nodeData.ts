@@ -91,6 +91,11 @@ export function isDavResource(source: string, davService: RegExp): boolean {
 	return source.match(davService) !== null
 }
 
+function isDateValue(value: unknown): value is Date {
+	return Object.prototype.toString.call(value) === '[object Date]'
+		&& !Number.isNaN(Date.prototype.getTime.call(value))
+}
+
 /**
  * Validate Node construct data
  *
@@ -145,12 +150,18 @@ export function validateData(data: NodeData, davService: RegExp) {
 		throw new Error('Invalid displayname type')
 	}
 
-	if (data.mtime && !(data.mtime instanceof Date)) {
-		throw new Error('Invalid mtime type')
+	if (data.mtime !== undefined) {
+		if (!isDateValue(data.mtime)) {
+			throw new Error('Invalid mtime type')
+		}
+		data.mtime = new Date(Date.prototype.getTime.call(data.mtime))
 	}
 
-	if (data.crtime && !(data.crtime instanceof Date)) {
-		throw new Error('Invalid crtime type')
+	if (data.crtime !== undefined) {
+		if (!isDateValue(data.crtime)) {
+			throw new Error('Invalid crtime type')
+		}
+		data.crtime = new Date(Date.prototype.getTime.call(data.crtime))
 	}
 
 	if (!data.mime || typeof data.mime !== 'string'

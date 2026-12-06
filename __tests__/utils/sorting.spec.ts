@@ -117,6 +117,26 @@ describe('orderBy', () => {
 		).map((v) => v.text)).toEqual(['monday', 'tuesday', 'wednesday'])
 	})
 
+	test('Dates are sorted as ISO strings even when global Date is replaced', () => {
+		const RealDate = globalThis.Date
+		const array = [
+			{ text: 'wednesday', date: new RealDate(1716385166 * 1000) },
+			{ text: 'monday', date: new RealDate(1716212366 * 1000) },
+			{ text: 'tuesday', date: new RealDate(1716298766 * 1000) },
+		]
+
+		class SpoofedDate extends RealDate {}
+		globalThis.Date = SpoofedDate as unknown as DateConstructor
+		try {
+			expect(orderBy(
+				array,
+				[(v) => v.date],
+			).map((v) => v.text)).toEqual(['monday', 'tuesday', 'wednesday'])
+		} finally {
+			globalThis.Date = RealDate
+		}
+	})
+
 	test('sort with equal values', () => {
 		const array = [
 			{ text: 'Dienstag', value: 2 },

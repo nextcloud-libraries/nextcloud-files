@@ -172,8 +172,9 @@ export abstract class Node {
 	 * Set the file modification time
 	 */
 	set mtime(mtime: Date | undefined) {
-		validateData({ ...this._data, mtime }, this._knownDavService)
-		this._data.mtime = mtime
+		const nextData = { ...this._data, mtime }
+		validateData(nextData, this._knownDavService)
+		this._data.mtime = nextData.mtime
 	}
 
 	/**

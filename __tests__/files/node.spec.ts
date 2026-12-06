@@ -419,6 +419,34 @@ describe('Sanity checks', () => {
 		}).toThrowError('Invalid mtime type')
 	})
 
+	test('Accepts dates when global Date is replaced or from another realm', () => {
+		const RealDate = globalThis.Date
+		const mtime = new RealDate('2024-01-15T12:00:00.000Z')
+		const crtime = new RealDate('2024-01-10T08:00:00.000Z')
+
+		// Simulate a timezone-spoofing extension replacing globalThis.Date
+		class SpoofedDate extends RealDate {}
+		globalThis.Date = SpoofedDate as unknown as DateConstructor
+		try {
+			expect(mtime instanceof globalThis.Date).toBe(false)
+			const file = new File({
+				source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',
+				root: '/files/emma',
+				owner: 'emma',
+				mtime,
+				crtime,
+			})
+			expect(file.mtime?.getTime()).toBe(mtime.getTime())
+			expect(file.crtime?.getTime()).toBe(crtime.getTime())
+
+			const updated = new RealDate('2024-02-01T00:00:00.000Z')
+			file.mtime = updated
+			expect(file.mtime?.getTime()).toBe(updated.getTime())
+		} finally {
+			globalThis.Date = RealDate
+		}
+	})
+
 	test('Invalid crtime', () => {
 		expect(() => new File({
 			source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',
