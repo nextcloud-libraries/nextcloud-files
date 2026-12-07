@@ -28,3 +28,13 @@ export function checkOptionalProperty<T extends object>(
 		}
 	}
 }
+
+/**
+ * Check if a value is a Date, also from another realm or when the global Date was replaced
+ * (e.g. by a browser extension spoofing the time zone), where `instanceof Date` fails.
+ *
+ * @param value - the value to check
+ */
+export function isDate(value: unknown): value is Date {
+	return Object.prototype.toString.call(value) === '[object Date]'
+}

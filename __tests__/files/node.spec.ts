@@ -447,6 +447,21 @@ describe('Sanity checks', () => {
 		}
 	})
 
+	test('Accepts empty and unparsable dates like before', () => {
+		const file = new File({
+			source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',
+			root: '/files/emma',
+			owner: 'emma',
+			mtime: null as unknown as Date,
+			crtime: null as unknown as Date,
+		})
+		expect(file.mtime).toBeNull()
+		expect(file.crtime).toBeNull()
+
+		file.mtime = new Date('not a date')
+		expect(Number.isNaN(file.mtime?.getTime())).toBe(true)
+	})
+
 	test('Invalid crtime', () => {
 		expect(() => new File({
 			source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',

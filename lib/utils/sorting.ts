@@ -4,6 +4,7 @@
  */
 
 import { getCanonicalLocale, getLanguage } from '@nextcloud/l10n'
+import { isDate } from './objectValidation.ts'
 
 type IdentifierFn<T> = (v: T) => unknown
 export type SortingOrder = 'asc' | 'desc'
@@ -15,7 +16,7 @@ export type SortingOrder = 'asc' | 'desc'
  */
 function stringify(value: unknown) {
 	// The default representation of Date is not sortable because of the weekday names in front of it
-	if (Object.prototype.toString.call(value) === '[object Date]') {
+	if (isDate(value)) {
 		const time = Date.prototype.getTime.call(value)
 		return Number.isNaN(time) ? String(value) : new Date(time).toISOString()
 	}

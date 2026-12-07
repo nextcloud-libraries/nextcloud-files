@@ -5,6 +5,7 @@
 
 import { join } from '@nextcloud/paths'
 import { Permission } from '../permissions.ts'
+import { isDate } from '../utils/objectValidation.ts'
 
 export const NodeStatus = Object.freeze({
 	/** This is a new node and it doesn't exists on the filesystem yet */
@@ -91,11 +92,6 @@ export function isDavResource(source: string, davService: RegExp): boolean {
 	return source.match(davService) !== null
 }
 
-function isDateValue(value: unknown): value is Date {
-	return Object.prototype.toString.call(value) === '[object Date]'
-		&& !Number.isNaN(Date.prototype.getTime.call(value))
-}
-
 /**
  * Validate Node construct data
  *
@@ -150,15 +146,16 @@ export function validateData(data: NodeData, davService: RegExp) {
 		throw new Error('Invalid displayname type')
 	}
 
-	if (data.mtime !== undefined) {
-		if (!isDateValue(data.mtime)) {
+	// Dates are replaced by a Date of this realm, so the node can rely on Date methods
+	if (data.mtime) {
+		if (!isDate(data.mtime)) {
 			throw new Error('Invalid mtime type')
 		}
 		data.mtime = new Date(Date.prototype.getTime.call(data.mtime))
 	}
 
-	if (data.crtime !== undefined) {
-		if (!isDateValue(data.crtime)) {
+	if (data.crtime) {
+		if (!isDate(data.crtime)) {
 			throw new Error('Invalid crtime type')
 		}
 		data.crtime = new Date(Date.prototype.getTime.call(data.crtime))
