@@ -15,8 +15,9 @@ export type SortingOrder = 'asc' | 'desc'
  */
 function stringify(value: unknown) {
 	// The default representation of Date is not sortable because of the weekday names in front of it
-	if (value instanceof Date) {
-		return value.toISOString()
+	if (Object.prototype.toString.call(value) === '[object Date]') {
+		const time = Date.prototype.getTime.call(value)
+		return Number.isNaN(time) ? String(value) : new Date(time).toISOString()
 	}
 	return String(value)
 }
