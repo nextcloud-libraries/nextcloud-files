@@ -82,7 +82,7 @@ describe('chunking', () => {
 		expect(uploadFile.isChunked).toBe(expectedChunks > 1)
 
 		// the chunks are calculated when the upload is started, the jobs do not need to run for this
-		await uploadFile.start(createQueue({ autoStart: false }))
+		await uploadFile.start(new PQueue({ autoStart: false }))
 		expect(uploadFile.numberOfChunks).toBe(expectedChunks)
 	})
 })
@@ -93,7 +93,7 @@ describe('retries', () => {
 		['the configured', { retries: 2 }, 2],
 	])('forwards %s retries to the upload request', async (_label, options, retries) => {
 		const uploadFile = new UploadFile('/destination', createFile(100), options)
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -103,7 +103,7 @@ describe('retries', () => {
 
 	it('forwards the configured retries to chunked uploads and the workspace creation', async () => {
 		const uploadFile = new UploadFile('/destination', createFile(4 * CHUNK_SIZE), { retries: 2 })
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -129,7 +129,7 @@ describe('upload status and events', () => {
 	it('is scheduled once started', async () => {
 		const uploadFile = new UploadFile('/destination', createFile(100))
 		// the queue is not started, so the upload job does not run yet
-		await uploadFile.start(createQueue({ autoStart: false }))
+		await uploadFile.start(new PQueue({ autoStart: false }))
 		expect(uploadFile.status).toBe(UploadStatus.SCHEDULED)
 	})
 
@@ -138,7 +138,7 @@ describe('upload status and events', () => {
 		mockUploads(() => new Promise(() => {}))
 
 		const uploadFile = new UploadFile('/destination', createFile(100))
-		await uploadFile.start(createQueue())
+		await uploadFile.start(new PQueue())
 		expect(uploadFile.status).toBe(UploadStatus.UPLOADING)
 	})
 
@@ -147,7 +147,7 @@ describe('upload status and events', () => {
 		const onFinish = vi.fn()
 		uploadFile.addEventListener('finished', onFinish)
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 		expect(uploadFile.status).toBe(UploadStatus.FINISHED)
@@ -165,7 +165,7 @@ describe('upload status and events', () => {
 		const onFinish = vi.fn()
 		uploadFile.addEventListener('finished', onFinish)
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 		expect(uploadFile.status).toBe(expectedStatus)
@@ -174,7 +174,7 @@ describe('upload status and events', () => {
 
 	it('throws if start called twice', async () => {
 		const uploadFile = new UploadFile('/destination', createFile(100))
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await expect(uploadFile.start(queue)).rejects.toThrow('Upload already started')
 	})
@@ -188,7 +188,7 @@ describe('upload status and events', () => {
 		const onFinish = vi.fn()
 		uploadFile.addEventListener('finished', onFinish)
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		expect(fileEntry.file).toHaveBeenCalledOnce()
 
@@ -208,7 +208,7 @@ describe('upload status and events', () => {
 		const onProgress = vi.fn()
 		uploadFile.addEventListener('progress', onProgress)
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 		expect(uploadFile.uploadedBytes).toBe(1024)
@@ -220,7 +220,7 @@ describe('upload status and events', () => {
 		const onFinish = vi.fn()
 		uploadFile.addEventListener('finished', onFinish)
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -237,7 +237,7 @@ describe('upload status and events', () => {
 
 	it('keeps the source unencoded but encodes the request URL', async () => {
 		const uploadFile = new UploadFile('/destination/a b&c.txt', createFile(1, 'a b&c.txt'))
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -247,7 +247,7 @@ describe('upload status and events', () => {
 
 	it('encodes the destination header of chunked uploads', async () => {
 		const uploadFile = new UploadFile('/destination/a b&c.txt', createFile(4 * CHUNK_SIZE, 'a b&c.txt'))
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -275,7 +275,7 @@ describe('chunked upload progress and status', () => {
 		mockUploads(() => (++uploads < 4 ? Promise.resolve() : new Promise(() => {})))
 
 		const uploadFile = new UploadFile('/destination', createFile(fileSize))
-		await uploadFile.start(createQueue())
+		await uploadFile.start(new PQueue())
 
 		// wait for the three succeeding chunks to settle
 		await vi.waitFor(() => expect(uploadFile.uploadedBytes).toBe(3 * CHUNK_SIZE))
@@ -292,7 +292,7 @@ describe('chunked upload progress and status', () => {
 			reported.push(uploadFile.uploadedBytes)
 		})
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -318,7 +318,7 @@ describe('chunked upload progress and status', () => {
 			reported.push(uploadFile.uploadedBytes)
 		})
 
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -335,7 +335,7 @@ describe('chunked upload progress and status', () => {
 			: new Promise((resolve) => setTimeout(resolve, 20))))
 
 		const uploadFile = new UploadFile('/destination', createFile(fileSize))
-		const queue = createQueue()
+		const queue = new PQueue()
 		await uploadFile.start(queue)
 		await queue.onIdle()
 
@@ -350,25 +350,6 @@ describe('chunked upload progress and status', () => {
  */
 function setMaxChunkSize(size: number): void {
 	window.OC = { ...window.OC, appConfig: { files: { max_chunk_size: size } } } as typeof window.OC
-}
-
-/**
- * Create the job queue for an upload.
- *
- * The upload does not await the jobs it adds to the queue, so a failed upload job
- * would be reported as unhandled rejection - thus the rejections are handled here.
- *
- * @param options - The queue options
- */
-function createQueue(options?: ConstructorParameters<typeof PQueue>[0]): PQueue {
-	const queue = new PQueue(options)
-	const add = queue.add.bind(queue)
-	queue.add = ((...args: Parameters<typeof add>) => {
-		const job = add(...args)
-		job.catch(() => {})
-		return job
-	}) as typeof queue.add
-	return queue
 }
 
 /**

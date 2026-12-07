@@ -9,6 +9,7 @@ import type { IUpload, IUploadOptions, TUploadStatus } from './Upload.ts'
 import axios from '@nextcloud/axios'
 import { join } from '@nextcloud/paths'
 import { isPublicShare } from '@nextcloud/sharing/public'
+import logger from '../../utils/logger.ts'
 import { UploadCancelledError } from '../errors/UploadCancelledError.ts'
 import { UploadFailedError } from '../errors/UploadFailedError.ts'
 import { getMaxChunksSize, supportsPublicChunking } from '../utils/config.ts'
@@ -75,7 +76,7 @@ export class UploadFile extends Upload implements IUpload {
 				this.numberOfChunks = Math.ceil(this.totalBytes / getMaxChunksSize(this.totalBytes))
 				await this.#uploadChunked(queue)
 			} else {
-				queue.add(() => this.#upload())
+				this.#enqueue(queue, () => this.#upload())
 			}
 		} catch (error) {
 			this.cancel()
@@ -129,13 +130,18 @@ export class UploadFile extends Upload implements IUpload {
 					? (this.totalBytes - offsetStart) // last chunk = remaining bytes
 					: chunkSize, // all other chunks = chunkSize
 			)
-			promises.push(queue.add(async () => {
+			const promise = queue.add(async () => {
 				await this.#uploadChunk(chunk, join(temporaryUrl, String(i)))
-			}))
+			})
+			// Awaited by the assemble job below, which a failed or cancelled
+			// chunk may run long after, and a reset of the uploader never
+			// runs at all: the chunk's own status already tells how it went
+			promise.catch(() => {})
+			promises.push(promise)
 		}
 		this.status = UploadStatus.UPLOADING
 
-		queue.add(async () => {
+		this.#enqueue(queue, async () => {
 			try {
 				await Promise.all(promises)
 				// Send the assemble request
@@ -163,6 +169,23 @@ export class UploadFile extends Upload implements IUpload {
 				this.dispatchTypedEvent('finished', new CustomEvent('finished', { detail: this }))
 			}
 		})
+	}
+
+	/**
+	 * Queue a job that nothing awaits.
+	 *
+	 * How it went is told by the upload's status and its `finished` event, so
+	 * its failure is only logged here instead of left as an unhandled rejection.
+	 *
+	 * @param queue - The job queue
+	 * @param job - The job
+	 */
+	async #enqueue(queue: PQueue, job: () => Promise<void>): Promise<void> {
+		try {
+			await queue.add(job)
+		} catch (error) {
+			logger.debug('Upload job ended without finishing', { error, upload: this.source })
+		}
 	}
 
 	/**

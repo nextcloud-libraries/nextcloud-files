@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Folder } from '../../node/folder.ts'
 import { UploadStatus } from './Upload.ts'
 import { Uploader, UploaderStatus } from './Uploader.ts'
-import { fileWithPath, mockRequests } from '~/__tests__/helpers.ts'
+import { fileWithPath, mockRequests, requests } from '~/__tests__/helpers.ts'
 
 // The uploader needs the current user to set up its default destination.
 // `getCurrentUser()` caches its result, so this can not be toggled through the page state.
@@ -76,6 +76,26 @@ describe('Uploader', () => {
 		uploader.reset()
 		expect(uploader.status).toBe(UploaderStatus.IDLE)
 		expect(uploader.queue).toEqual([])
+	})
+
+	// The running chunks reject once cancelled, and the job that awaits them
+	// is cleared from the queue before it runs
+	it('leaves no rejection unhandled when reset during a chunked upload', async () => {
+		window.OC = { ...window.OC, appConfig: { files: { max_chunk_size: 1024 * 1024 * 5 } } } as typeof window.OC
+		// The chunks only answer once aborted
+		vi.mocked(axios.request).mockImplementation((config) => new Promise((resolve, reject) => {
+			if (config.method === 'MKCOL') {
+				resolve({} as AxiosResponse)
+			}
+			config.signal?.addEventListener?.('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+		}))
+
+		const uploader = createUploader()
+		const upload = await uploader.upload('/big.bin', new File([new Uint8Array(30 * 1024 * 1024)], 'big.bin'))
+		await vi.waitFor(() => expect(requests('PUT').length).toBeGreaterThan(0))
+		uploader.reset()
+
+		await vi.waitFor(() => expect(upload.status).toBe(UploadStatus.CANCELLED))
 	})
 
 	it('returns to IDLE when reset while paused', async () => {
