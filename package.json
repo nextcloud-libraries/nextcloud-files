@@ -21,15 +21,15 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
     "./dav": {
-      "types": "./dist/dav/index.d.ts",
+      "types": "./dist/dav.d.mts",
       "import": "./dist/dav.mjs"
     },
     "./upload": {
-      "types": "./dist/upload/index.d.ts",
+      "types": "./dist/upload.d.mts",
       "import": "./dist/upload.mjs"
     }
   },
@@ -50,7 +50,7 @@
   },
   "overrides": {
     "@codecov/vite-plugin": {
-      "vite": "^7.0"
+      "vite": "$vite"
     }
   },
   "dependencies": {
@@ -73,7 +73,7 @@
     "@nextcloud/e2e-test-server": "^0.6.1",
     "@nextcloud/eslint-config": "^9.0.1",
     "@nextcloud/typings": "^1.10.0",
-    "@nextcloud/vite-config": "^2.5.4",
+    "@nextcloud/vite-config": "^3.0.0-beta.1",
     "@types/node": "^26.6.11",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-istanbul": "^5.0.5",
