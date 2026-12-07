@@ -180,10 +180,12 @@ export class UploadFile extends Upload implements IUpload {
 	 * @param queue - The job queue
 	 * @param job - The job
 	 */
-	#enqueue(queue: PQueue, job: () => Promise<void>) {
-		queue.add(job).catch((error) => {
+	async #enqueue(queue: PQueue, job: () => Promise<void>): Promise<void> {
+		try {
+			await queue.add(job)
+		} catch (error) {
 			logger.debug('Upload job ended without finishing', { error, upload: this.source })
-		})
+		}
 	}
 
 	/**
