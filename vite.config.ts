@@ -10,6 +10,9 @@ export default createLibConfig({
 	dav: 'lib/dav/index.ts',
 	upload: 'lib/upload/index.ts',
 }, {
+	DtsPluginOptions: {
+		vue: false,
+	},
 	config: {
 		plugins: [
 			{

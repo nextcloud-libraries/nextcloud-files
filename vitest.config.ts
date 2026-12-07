@@ -48,8 +48,8 @@ export default defineConfig({
 	},
 	resolve: {
 		alias: {
-			'@': resolve(__dirname, 'lib'),
-			'~': __dirname,
+			'@': resolve(import.meta.dirname, 'lib'),
+			'~': import.meta.dirname,
 		},
 	},
 	server: {
