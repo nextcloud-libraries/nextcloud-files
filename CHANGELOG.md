@@ -6,6 +6,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 4.2.0 - 2026-12-07
+### 🚀 Enhancements
+* feat(node): accept blob URLs as sources \([\#1831](https://github.com/nextcloud-libraries/nextcloud-files/pull/1831)\)
+
+### 🐛 Fixed bugs
+* fix(node): accept cross-realm and replaced-constructor Date values \([\#1840](https://github.com/nextcloud-libraries/nextcloud-files/pull/1840)\)
+* fix(upload): leave no rejection of upload jobs unhandled \([\#1842](https://github.com/nextcloud-libraries/nextcloud-files/pull/1842)\)
+* fix(node): keep accepting empty and unparsable dates \([\#1843](https://github.com/nextcloud-libraries/nextcloud-files/pull/1843)\)
+
+### Other changes
+* build: migrate to `@nextcloud/vite-config` v3 for Vite 8 \([\#1836](https://github.com/nextcloud-libraries/nextcloud-files/pull/1836)\)
+* Updated dependencies:
+  * Bump dompurify from 3.4.16 to 3.5.1
+  * Bump follow-redirects from 1.16.0 to 1.16.2
+  * Bump p-queue from 9.3.3 to 10.0.0
+  * Bump vite from 7.3.7 to 8.4.1
+
+### New Contributors
+* @Mugunth007 made their first contribution in https://github.com/nextcloud-libraries/nextcloud-files/pull/1840
+
 ## 4.1.1 - 2026-10-21
 ### 🐛 Fixed bugs
 * fix(dav): support SEARCH request result in `resultToNode` \([\#1778](https://github.com/nextcloud-libraries/nextcloud-files/pull/1778)\)
