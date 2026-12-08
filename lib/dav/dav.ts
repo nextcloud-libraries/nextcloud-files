@@ -11,6 +11,7 @@ import { generateRemoteUrl } from '@nextcloud/router'
 import { getSharingToken, isPublicShare } from '@nextcloud/sharing/public'
 import { createClient, getPatcher } from 'webdav'
 import { File, Folder, NodeStatus } from '../node/index.ts'
+import logger from '../utils/logger.ts'
 import { parsePermissions } from './davPermissions.ts'
 import { getFavoritesReport } from './davProperties.ts'
 
@@ -61,13 +62,42 @@ export function getRemoteURL(): string {
 export const defaultRemoteURL = getRemoteURL()
 
 /**
+ * Marks the requests of clients that opted out of the expired session handling.
+ * Only used between the client and the fetch patch, never sent to the server.
+ */
+const IGNORE_EXPIRED_SESSION_HEADER = 'X-NC-Files-Ignore-Expired-Session'
+
+/**
+ * When the page was last reloaded because of an expired session
+ */
+const EXPIRED_SESSION_RELOAD_KEY = '@nextcloud/files:expired-session-reload'
+
+/**
+ * Do not reload again within this delay, in case the reload did not help
+ */
+const EXPIRED_SESSION_RELOAD_DELAY = 30 * 1000
+
+export interface GetClientOptions {
+	/**
+	 * Reload the page when a request fails because the user session expired,
+	 * so the user gets to the login instead of seeing errors.
+	 * Disable it for clients where a 401 is expected.
+	 *
+	 * @default true
+	 */
+	reloadExpiredSession?: boolean
+}
+
+/**
  * Get a WebDAV client configured to include the Nextcloud request token
  *
  * @param remoteURL The DAV server remote URL
  * @param headers Optional additional headers to set for every request
+ * @param options Optional client options
  */
-export function getClient(remoteURL = defaultRemoteURL, headers: Record<string, string> = {}) {
+export function getClient(remoteURL = defaultRemoteURL, headers: Record<string, string> = {}, options: GetClientOptions = {}) {
 	const client = createClient(remoteURL, { headers })
+	const { reloadExpiredSession = true } = options
 
 	/**
 	 * Set headers for DAV requests
@@ -81,6 +111,7 @@ export function getClient(remoteURL = defaultRemoteURL, headers: Record<string, 
 			'X-Requested-With': 'XMLHttpRequest',
 			// Inject user auth
 			requesttoken: token ?? '',
+			...(reloadExpiredSession ? {} : { [IGNORE_EXPIRED_SESSION_HEADER]: 'true' }),
 		})
 	}
 
@@ -97,16 +128,64 @@ export function getClient(remoteURL = defaultRemoteURL, headers: Record<string, 
 	// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 	// @ts-ignore
 	// https://github.com/perry-mitchell/hot-patcher/issues/6
-	patcher.patch('fetch', (url: string, options: RequestInit): Promise<Response> => {
+	patcher.patch('fetch', async (url: string, options: RequestInit): Promise<Response> => {
 		const headers = options.headers as Record<string, string>
 		if (headers?.method) {
 			options.method = headers.method
 			delete headers.method
 		}
-		return fetch(url, options)
+
+		const ignoreExpiredSession = headers?.[IGNORE_EXPIRED_SESSION_HEADER] !== undefined
+		if (ignoreExpiredSession) {
+			delete headers[IGNORE_EXPIRED_SESSION_HEADER]
+		}
+
+		const response = await fetch(url, options)
+		if (!ignoreExpiredSession) {
+			reloadOnExpiredSession(url, response)
+		}
+		return response
 	})
 
 	return client
+}
+
+/**
+ * Reload the page if the request failed because the user session expired.
+ * The server then sends the user to the login, and back to this page after it.
+ *
+ * Only for requests to this instance's DAV endpoint from a logged-in page:
+ * the fetch patch is shared by every webdav client on the page.
+ *
+ * @param url The requested URL
+ * @param response The response, left untouched
+ */
+function reloadOnExpiredSession(url: string, response: Response): void {
+	if (response.status !== 401
+		|| getCurrentUser() === null
+		|| isPublicShare()
+		|| !new URL(url, window.location.href).href.startsWith(generateRemoteUrl('dav'))) {
+		return
+	}
+
+	try {
+		const lastReload = Number(window.sessionStorage.getItem(EXPIRED_SESSION_RELOAD_KEY))
+		if (Date.now() - lastReload < EXPIRED_SESSION_RELOAD_DELAY) {
+			return
+		}
+		window.sessionStorage.setItem(EXPIRED_SESSION_RELOAD_KEY, String(Date.now()))
+	} catch {
+		// Without the storage there is no loop guard, so do not reload at all
+		return
+	}
+
+	logger.error(`Request to ${url} failed because the user session expired. Reloading the page …`)
+	const oc = window.OC as { reload?: () => void } | undefined
+	if (oc?.reload) {
+		oc.reload()
+	} else {
+		window.location.reload()
+	}
 }
 
 /**
