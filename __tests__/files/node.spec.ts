@@ -1037,4 +1037,23 @@ describe('Blob source', () => {
 		expect(file.dirname).toBe('/')
 		expect(file.isDavResource).toBe(false)
 	})
+
+	test('is readable when the page says nothing', () => {
+		expect(file.permissions).toBe(Permission.READ)
+	})
+
+	// A remote resource is read only, but a file the page made is its own
+	test('keeps the permissions the page gives it', () => {
+		const editable = new File({
+			source,
+			root: '/',
+			mime: 'image/jpeg',
+			owner: null,
+			permissions: Permission.READ | Permission.WRITE,
+		})
+		expect(editable.permissions).toBe(Permission.READ | Permission.WRITE)
+
+		editable.permissions = Permission.READ
+		expect(editable.permissions).toBe(Permission.READ)
+	})
 })
