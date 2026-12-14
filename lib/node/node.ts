@@ -213,6 +213,12 @@ export abstract class Node {
 	 * Get the file permissions
 	 */
 	get permissions(): number {
+		// Bytes the page holds are the page's to allow, readable unless it
+		// says otherwise: an app can let the user edit a file it made
+		if (this.source.startsWith('blob:')) {
+			return this._data.permissions ?? Permission.READ
+		}
+
 		// If this is not a dav resource, we can only read it
 		if (this.owner === null && !this.isDavResource) {
 			return Permission.READ
