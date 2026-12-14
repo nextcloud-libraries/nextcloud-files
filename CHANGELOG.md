@@ -6,6 +6,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 4.2.1 - 2026-12-14
+### 🐛 Fixed bugs
+* fix(node): keep the permissions of a blob node \([\#1846](https://github.com/nextcloud-libraries/nextcloud-files/pull/1846)\)
+
+### Other changes
+* Updated dependencies:
+  * Bump @nextcloud/vite-config from 3.0.0-beta.1 to 3.0.0-beta.2
+  * Bump protobufjs from 7.6.5 to 7.6.6
+  * Bump vite from 8.4.1 to 8.4.2
+  * Bump webdav from 5.11.0 to 5.12.0
+
 ## 4.2.0 - 2026-12-07
 ### 🚀 Enhancements
 * feat(node): accept blob URLs as sources \([\#1831](https://github.com/nextcloud-libraries/nextcloud-files/pull/1831)\)
