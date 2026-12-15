@@ -53,4 +53,21 @@ describe('resultToNode on public shares', () => {
 		expect(node.isDavResource).toBe(true)
 		expect(node.owner).toBe('anonymous')
 	})
+
+	test('has correct source and path', () => {
+		const node = resultToNode(result, '/root', 'http://example.com/public.php/dav')
+
+		expect(node.source).toBe('http://example.com/public.php/dav/root/New folder/Neue Textdatei.md')
+		expect(node.path).toBe('/New folder/Neue Textdatei.md')
+		expect(node.dirname).toBe('/New folder')
+	})
+
+	test('throws without a user once the page is no public share', () => {
+		setPublicShare()
+		try {
+			expect(() => resultToNode(result, '/root', 'http://example.com/public.php/dav')).toThrow('No user id found')
+		} finally {
+			setPublicShare('token-1234')
+		}
+	})
 })

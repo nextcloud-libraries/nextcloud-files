@@ -189,6 +189,18 @@ describe('resultToNode', () => {
 		const node = resultToNode(searchResult, '/files/test', 'http://example.com/root-base')
 		expect(node.source).toBe('http://example.com/root-base/remote.php/dav/files/test/New folder/Neue Textdatei.md')
 	})
+
+	test('source uses the remote URL of each call', () => {
+		const searchResult: FileStat = {
+			...result,
+			filename: '/root-base/remote.php/dav/files/test/New folder/Neue Textdatei.md',
+		}
+		const customRemoteURL = 'http://example.com/root-base/remote.php/dav'
+
+		expect(resultToNode(result).source).toBe(`${remoteURL}/files/test/New folder/Neue Textdatei.md`)
+		expect(resultToNode(searchResult, '/files/test', customRemoteURL).source).toBe(`${customRemoteURL}/files/test/New folder/Neue Textdatei.md`)
+		expect(resultToNode(result).source).toBe(`${remoteURL}/files/test/New folder/Neue Textdatei.md`)
+	})
 })
 
 describe('DAV requests', () => {

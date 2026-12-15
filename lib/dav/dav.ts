@@ -160,6 +160,23 @@ export async function getFavoriteNodes(options: { client?: WebDAVClient, path?: 
 		.map((result) => resultToNode(result, davRoot))
 }
 
+let remotePathCache: { remoteURL: string, remotePath: string } | undefined
+
+/**
+ * Get the path of the remote URL without trailing slash
+ *
+ * @param remoteURL The DAV server remote URL
+ */
+function getRemotePath(remoteURL: string): string {
+	if (remotePathCache?.remoteURL !== remoteURL) {
+		remotePathCache = {
+			remoteURL,
+			remotePath: new URL(remoteURL).pathname.replace(/\/$/, ''),
+		}
+	}
+	return remotePathCache.remotePath
+}
+
 /**
  * Convert DAV result `FileStat` to `Node`
  *
@@ -169,10 +186,12 @@ export async function getFavoriteNodes(options: { client?: WebDAVClient, path?: 
  */
 export function resultToNode(node: FileStat, filesRoot = defaultRootPath, remoteURL = defaultRemoteURL): Node {
 	let userId = getCurrentUser()?.uid
-	if (isPublicShare()) {
-		userId = userId ?? 'anonymous'
-	} else if (!userId) {
-		throw new Error('No user id found')
+	// The public share check queries the DOM, so only do it for anonymous visitors
+	if (!userId) {
+		if (!isPublicShare()) {
+			throw new Error('No user id found')
+		}
+		userId ??= 'anonymous'
 	}
 
 	const props = node.props as ResponseProps
@@ -186,7 +205,7 @@ export function resultToNode(node: FileStat, filesRoot = defaultRootPath, remote
 	// Some DAV endpoints return a full path in the filename including root (base) path and remote URL path
 	// For example, SEARCH request returns "/root-base/remote.php/dav/files/user/test.txt" instead of "/files/user/test.txt"
 	// Strip the remote URL path to normalize the source
-	const remotePath = new URL(remoteURL).pathname.replace(/\/$/, '')
+	const remotePath = getRemotePath(remoteURL)
 	const filenameWithoutRemotePath = node.filename.startsWith(remotePath) ? node.filename.slice(remotePath.length) : node.filename
 	const source = remoteURL + filenameWithoutRemotePath
 

@@ -12,6 +12,22 @@ import { fixDates, fixRegExp, isDavResource, validateData } from './nodeData.ts'
 
 export type NodeConstructorData = [NodeData, RegExp?]
 
+/**
+ * Derived path values of a node together with the inputs they were computed from
+ */
+interface PathCache {
+	source: string
+	root: string
+	davService: RegExp
+	path: string
+	dirname?: string
+}
+
+/**
+ * Kept outside of the instances so reading the path does not write to reactive proxies of a node
+ */
+const pathCache = new WeakMap<Node, PathCache>()
+
 export abstract class Node {
 	private _attributes: Attribute
 
@@ -135,7 +151,10 @@ export abstract class Node {
 	 * You can use the rename or move method to change the source.
 	 */
 	get dirname(): string {
-		return dirname(this.path)
+		const path = this.path
+		const cache = pathCache.get(this)!
+		cache.dirname ??= dirname(path)
+		return cache.dirname
 	}
 
 	/**
@@ -270,6 +289,13 @@ export abstract class Node {
 	 * Get the absolute path of this object relative to the root
 	 */
 	get path(): string {
+		const cache = pathCache.get(this)
+		if (cache?.source === this._data.source
+			&& cache.root === this._data.root
+			&& cache.davService === this._knownDavService) {
+			return cache.path
+		}
+
 		// Extract the path part from the source URL
 		// e.g. https://cloud.domain.com/remote.php/dav/files/username/Path/To/File.txt
 		// A blob URL is read as the http(s) URL it wraps, e.g. https://cloud.domain.com/<uuid>
@@ -296,7 +322,14 @@ export abstract class Node {
 		const firstMatch = source.indexOf(this.root)
 		// Ensure we do not remove the leading slash
 		const root = this.root.replace(/\/$/, '')
-		return source.slice(firstMatch + root.length) || '/'
+		const path = source.slice(firstMatch + root.length) || '/'
+		pathCache.set(this, {
+			source: this._data.source,
+			root: this._data.root,
+			davService: this._knownDavService,
+			path,
+		})
+		return path
 	}
 
 	/**
