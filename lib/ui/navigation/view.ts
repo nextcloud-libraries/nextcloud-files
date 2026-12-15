@@ -6,8 +6,8 @@
 import type { IFolder, INode } from '../../node/index.ts'
 import type { IColumn } from './column.ts'
 
-import isSvg from 'is-svg'
 import { checkOptionalProperty } from '../../utils/objectValidation.ts'
+import { isSvg } from '../../utils/svg.ts'
 import { validateColumn } from './column.ts'
 
 export type ContentsWithRoot = {
