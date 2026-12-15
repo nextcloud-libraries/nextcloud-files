@@ -779,6 +779,26 @@ describe('Move and rename of a node', () => {
 		expect(file.path).toBe('/files/pictures/emma.jpeg')
 	})
 
+	test('Rename and move update the path and dirname', () => {
+		const file = new File({
+			source: 'https://cloud.example.com/remote.php/dav/files/emma/images/emma.jpeg',
+			mime: 'image/jpeg',
+			owner: 'emma',
+			root: '/files/emma',
+		})
+
+		expect(file.path).toBe('/images/emma.jpeg')
+		expect(file.dirname).toBe('/images')
+
+		file.rename('jane.jpeg')
+		expect(file.path).toBe('/images/jane.jpeg')
+		expect(file.dirname).toBe('/images')
+
+		file.move('https://cloud.example.com/remote.php/dav/files/emma/pictures/2024/jane.jpeg')
+		expect(file.path).toBe('/pictures/2024/jane.jpeg')
+		expect(file.dirname).toBe('/pictures/2024')
+	})
+
 	test('Move updates the fallback displayname', () => {
 		const file = new File({
 			source: 'https://cloud.example.com/dav/files/images/emma.jpeg',
