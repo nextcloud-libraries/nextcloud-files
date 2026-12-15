@@ -4,7 +4,7 @@
  */
 
 import type PQueue from 'p-queue'
-import type { IUpload, IUploadOptions, TUploadStatus } from './Upload.ts'
+import type { IUpload, IUploadOptions } from './Upload.ts'
 
 import axios from '@nextcloud/axios'
 import { join } from '@nextcloud/paths'
@@ -26,10 +26,7 @@ export class UploadFile extends Upload implements IUpload {
 	#file?: File
 
 	public source: string
-	public status: TUploadStatus = UploadStatus.INITIALIZED
 	public startTime?: number
-	public totalBytes: number = 0
-	public uploadedBytes: number = -1
 	public numberOfChunks: number = 1
 
 	constructor(

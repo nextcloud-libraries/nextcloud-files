@@ -4,7 +4,7 @@
  */
 
 import type PQueue from 'p-queue'
-import type { IUpload, IUploadOptions, TUploadStatus } from './Upload.ts'
+import type { IUpload, IUploadOptions } from './Upload.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { basename } from '@nextcloud/paths'
@@ -49,10 +49,7 @@ export class UploadFileTree extends Upload<IUploadFileTreeOptions> implements IU
 	protected needConflictResolution = true
 
 	public source: string
-	public status: TUploadStatus = UploadStatus.INITIALIZED
 	public startTime?: number
-	public totalBytes: number = 0
-	public uploadedBytes: number = -1
 
 	constructor(
 		destination: string,
