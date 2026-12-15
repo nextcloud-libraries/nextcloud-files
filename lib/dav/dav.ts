@@ -7,12 +7,12 @@ import type { DAVResultResponseProps, FileStat, ResponseDataDetailed, WebDAVClie
 import type { Node, NodeData } from '../node/index.ts'
 
 import { getCurrentUser, getRequestToken, onRequestTokenUpdate } from '@nextcloud/auth'
-import { generateRemoteUrl } from '@nextcloud/router'
-import { getSharingToken, isPublicShare } from '@nextcloud/sharing/public'
+import { isPublicShare } from '@nextcloud/sharing/public'
 import { createClient, getPatcher } from 'webdav'
 import { File, Folder, NodeStatus } from '../node/index.ts'
 import { parsePermissions } from './davPermissions.ts'
 import { getFavoritesReport } from './davProperties.ts'
+import { defaultRemoteURL, defaultRootPath } from './davRemote.ts'
 
 /**
  * Nextcloud DAV result response
@@ -25,40 +25,6 @@ interface ResponseProps extends DAVResultResponseProps {
 	size: number
 	'owner-id': string | number
 }
-
-/**
- * Get the DAV root path for the current user or public share
- */
-export function getRootPath(): string {
-	if (isPublicShare()) {
-		return `/files/${getSharingToken()}`
-	}
-	return `/files/${getCurrentUser()?.uid}`
-}
-
-/**
- * The DAV root path for the current user
- * This is a cached version of `getRemoteURL`
- */
-export const defaultRootPath = getRootPath()
-
-/**
- * Get the DAV remote URL used as base URL for the WebDAV client
- * It also handles public shares
- */
-export function getRemoteURL(): string {
-	const url = generateRemoteUrl('dav')
-	if (isPublicShare()) {
-		return url.replace('remote.php', 'public.php')
-	}
-	return url
-}
-
-/**
- * The DAV remote URL used as base URL for the WebDAV client
- * This is a cached version of `getRemoteURL`
- */
-export const defaultRemoteURL = getRemoteURL()
 
 /**
  * Get a WebDAV client configured to include the Nextcloud request token

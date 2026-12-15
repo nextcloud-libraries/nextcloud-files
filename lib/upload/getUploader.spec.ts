@@ -5,7 +5,7 @@
 
 import { join } from '@nextcloud/paths'
 import { expect, test } from 'vitest'
-import { defaultRemoteURL, defaultRootPath } from '../dav/dav.ts'
+import { defaultRemoteURL, defaultRootPath } from '../dav/davRemote.ts'
 import { scopedGlobals } from '../globalScope.ts'
 import { Folder } from '../node/folder.ts'
 import { getUploader } from './getUploader.ts'
