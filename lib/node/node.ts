@@ -18,13 +18,14 @@ export abstract class Node {
 	protected _data: NodeData
 	protected _knownDavService = /(remote|public)\.php\/(web)?dav/i
 
-	private readonlyAttributes = Object.entries(Object.getOwnPropertyDescriptors(Node.prototype))
+	/** Attribute names that are getters of the node and thus cannot be set as attributes */
+	private static readonlyAttributes = new Set(Object.entries(Object.getOwnPropertyDescriptors(Node.prototype))
 		.filter((e) => typeof e[1].get === 'function' && e[0] !== '__proto__')
-		.map((e) => e[0])
+		.map((e) => e[0]))
 
-	private handler = {
+	private static handler = {
 		set: (target: Attribute, prop: string, value: unknown): boolean => {
-			if (this.readonlyAttributes.includes(prop)) {
+			if (Node.readonlyAttributes.has(prop)) {
 				return false
 			}
 
@@ -32,7 +33,7 @@ export abstract class Node {
 			return Reflect.set(target, prop, value)
 		},
 		deleteProperty: (target: Attribute, prop: string): boolean => {
-			if (this.readonlyAttributes.includes(prop)) {
+			if (Node.readonlyAttributes.has(prop)) {
 				return false
 			}
 
@@ -59,7 +60,7 @@ export abstract class Node {
 		}
 
 		// Proxy the attributes to update the mtime on change
-		this._attributes = new Proxy(this._data.attributes!, this.handler)
+		this._attributes = new Proxy(this._data.attributes!, Node.handler)
 
 		// Update attributes, this sanitizes the attributes to only contain valid attributes
 		this.update(data.attributes ?? {})
@@ -391,19 +392,15 @@ export abstract class Node {
 	 */
 	update(attributes: Attribute) {
 		for (const [name, value] of Object.entries(attributes)) {
-			try {
-				if (value === undefined) {
-					delete this.attributes[name]
-				} else {
-					this.attributes[name] = value
-				}
-			} catch (e) {
-				// Ignore readonly attributes
-				if (e instanceof TypeError) {
-					continue
-				}
-				// Throw all other exceptions
-				throw e
+			// Ignore readonly attributes
+			if (Node.readonlyAttributes.has(name)) {
+				continue
+			}
+
+			if (value === undefined) {
+				delete this.attributes[name]
+			} else {
+				this.attributes[name] = value
 			}
 		}
 	}

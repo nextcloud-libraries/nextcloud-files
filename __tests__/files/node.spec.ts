@@ -1012,6 +1012,57 @@ describe('Attributes update', () => {
 		// The owner is still the original one
 		expect(file?.owner).toBe('emma')
 	})
+
+	test('Protected getters passed as attributes to the constructor are ignored', () => {
+		const file = new File({
+			source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',
+			root: '/files/emma',
+			mime: 'image/jpeg',
+			owner: 'emma',
+			size: 9999,
+			attributes: {
+				etag: '1234',
+				basename: 'other.jpg',
+				displayname: 'Other',
+				mime: 'text/plain',
+				size: 1,
+				permissions: Permission.ALL,
+				fileid: 42,
+			},
+		})
+
+		expect(Object.keys(file.attributes)).toEqual(['etag'])
+		expect(file.basename).toBe('picture.jpg')
+		expect(file.displayname).toBe('picture.jpg')
+		expect(file.mime).toBe('image/jpeg')
+		expect(file.size).toBe(9999)
+		expect(file.permissions).toBe(Permission.NONE)
+		expect(file.fileid).toBeUndefined()
+	})
+
+	test('Protected getters cannot be set or deleted through the attributes', () => {
+		const file = new File({
+			source: 'https://cloud.domain.com/remote.php/dav/files/emma/Photos/picture.jpg',
+			root: '/files/emma',
+			mime: 'image/jpeg',
+			owner: 'emma',
+			attributes: {
+				etag: '1234',
+			},
+		})
+
+		expect(() => {
+			file.attributes.size = 1
+		}).toThrowError(TypeError)
+		expect(() => {
+			delete file.attributes.basename
+		}).toThrowError(TypeError)
+		expect(Object.keys(file.attributes)).toEqual(['etag'])
+
+		file.attributes.favorite = 1
+		delete file.attributes.etag
+		expect(file.attributes).toEqual({ favorite: 1 })
+	})
 })
 
 // Bytes the page holds, such as a mail converted to a PDF in the browser
