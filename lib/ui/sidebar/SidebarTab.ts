@@ -6,9 +6,9 @@
 import type { IFolder, INode } from '../../node/index.ts'
 import type { IView } from '../navigation/view.ts'
 
-import isSvg from 'is-svg'
 import { scopedGlobals } from '../../globalScope.ts'
 import logger from '../../utils/logger.ts'
+import { isSvg } from '../../utils/svg.ts'
 
 export interface ISidebarContext {
 	/**
