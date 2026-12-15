@@ -61,32 +61,49 @@ export function getRemoteURL(): string {
 export const defaultRemoteURL = getRemoteURL()
 
 /**
+ * Clients created by `getClient`, held weakly so they can be garbage collected
+ */
+const clients = new Set<WeakRef<WebDAVClient>>()
+const clientsRegistry = new FinalizationRegistry((ref: WeakRef<WebDAVClient>) => clients.delete(ref))
+let isSubscribedToTokenUpdates = false
+
+/**
+ * Update the request token header of all clients created by `getClient`
+ *
+ * @param token The new request token
+ */
+function updateClientsRequestToken(token: string) {
+	for (const ref of clients) {
+		const client = ref.deref()
+		client?.setHeaders({ ...client.getHeaders(), requesttoken: token })
+	}
+}
+
+/**
  * Get a WebDAV client configured to include the Nextcloud request token
  *
  * @param remoteURL The DAV server remote URL
  * @param headers Optional additional headers to set for every request
  */
 export function getClient(remoteURL = defaultRemoteURL, headers: Record<string, string> = {}) {
-	const client = createClient(remoteURL, { headers })
-
-	/**
-	 * Set headers for DAV requests
-	 *
-	 * @param token CSRF token
-	 */
-	function setHeaders(token: string | null) {
-		client.setHeaders({
+	const client = createClient(remoteURL, {
+		headers: {
 			...headers,
 			// Add this so the server knows it is an request from the browser
 			'X-Requested-With': 'XMLHttpRequest',
 			// Inject user auth
-			requesttoken: token ?? '',
-		})
-	}
+			requesttoken: getRequestToken() ?? '',
+		},
+	})
 
 	// refresh headers when request token changes
-	onRequestTokenUpdate(setHeaders)
-	setHeaders(getRequestToken())
+	const ref = new WeakRef(client)
+	clients.add(ref)
+	clientsRegistry.register(client, ref)
+	if (!isSubscribedToTokenUpdates) {
+		onRequestTokenUpdate(updateClientsRequestToken)
+		isSubscribedToTokenUpdates = true
+	}
 
 	/**
 	 * Allow to override the METHOD to support dav REPORT

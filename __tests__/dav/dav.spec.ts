@@ -5,10 +5,12 @@
 
 import type { FileStat, WebDAVClient } from 'webdav'
 
-import { describe, expect, test, vi } from 'vitest'
+import { setRequestToken } from '@nextcloud/auth'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
 	defaultRemoteURL,
 	defaultRootPath,
+	getClient,
 	getFavoriteNodes,
 	getFavoritesReport,
 	resultToNode,
@@ -33,6 +35,72 @@ describe('DAV functions', () => {
 
 	test('remote url is correct', () => {
 		expect(defaultRemoteURL).toBe(remoteURL)
+	})
+})
+
+describe('getClient', () => {
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	/**
+	 * Perform a request with the client and return the headers sent
+	 *
+	 * @param client The WebDAV client
+	 */
+	async function getRequestHeaders(client: WebDAVClient): Promise<Record<string, string>> {
+		const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('content'))
+		await client.getFileContents('/file.txt', { format: 'text' })
+		const headers = fetchSpy.mock.lastCall![1]!.headers as Record<string, string>
+		fetchSpy.mockRestore()
+		return headers
+	}
+
+	test('sends the request token and custom headers', async () => {
+		setRequestToken('initial-token')
+		const client = getClient(remoteURL, { 'X-Custom': 'custom' })
+
+		const headers = await getRequestHeaders(client)
+		expect(headers.requesttoken).toBe('initial-token')
+		expect(headers['X-Requested-With']).toBe('XMLHttpRequest')
+		expect(headers['X-Custom']).toBe('custom')
+	})
+
+	test('sends the updated request token after a token update', async () => {
+		setRequestToken('initial-token')
+		const client = getClient(remoteURL, { 'X-Custom': 'custom' })
+		const otherClient = getClient()
+
+		setRequestToken('updated-token')
+
+		const headers = await getRequestHeaders(client)
+		expect(headers.requesttoken).toBe('updated-token')
+		expect(headers['X-Requested-With']).toBe('XMLHttpRequest')
+		expect(headers['X-Custom']).toBe('custom')
+		expect((await getRequestHeaders(otherClient)).requesttoken).toBe('updated-token')
+	})
+
+	test('keeps headers set on the client after a token update', async () => {
+		const client = getClient()
+		client.setHeaders({ ...client.getHeaders(), 'X-Later': 'later' })
+
+		setRequestToken('another-token')
+
+		const headers = await getRequestHeaders(client)
+		expect(headers.requesttoken).toBe('another-token')
+		expect(headers['X-Later']).toBe('later')
+	})
+
+	test('does not register a token observer per client', () => {
+		getClient()
+		const bus = (window as unknown as { _nc_event_bus: { handlers: Map<string, unknown[]> } })._nc_event_bus
+		const observers = bus.handlers.get('csrf-token-update')?.length ?? 0
+
+		for (let i = 0; i < 10; i++) {
+			getClient()
+		}
+
+		expect(bus.handlers.get('csrf-token-update')?.length ?? 0).toBe(observers)
 	})
 })
 
