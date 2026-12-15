@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { AxiosProgressEvent, AxiosResponse } from 'axios'
+import type { AxiosProgressEvent, AxiosRequestConfig, AxiosResponse } from 'axios'
 import type { ConflictsCallback } from './UploadFileTree.ts'
 
 import axios from '@nextcloud/axios'
@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Folder } from '../../node/folder.ts'
 import { UploadStatus } from './Upload.ts'
 import { Uploader, UploaderStatus } from './Uploader.ts'
-import { fileWithPath, mockRequests, requests } from '~/__tests__/helpers.ts'
+import { createFile, fileWithPath, httpError, mockRequests, requests } from '~/__tests__/helpers.ts'
 
 // The uploader needs the current user to set up its default destination.
 // `getCurrentUser()` caches its result, so this can not be toggled through the page state.
@@ -387,6 +387,127 @@ describe('Uploader', () => {
 			uploader.start()
 			await finished
 		})
+
+		it('sums up the progress of all queued uploads', async () => {
+			const pending = holdUploads()
+			const uploader = createUploader()
+			const finished = whenFinished(uploader)
+			await uploader.upload('/a.txt', createFile(100, 'a.txt'))
+			await uploader.upload('/b.txt', createFile(300, 'b.txt'))
+			await vi.waitFor(() => expect(pending.size).toBe(2))
+
+			// only 90% of the sent bytes are counted until the server acknowledged them
+			pending.get('a.txt')!.config.onUploadProgress!({ bytes: 50 } as AxiosProgressEvent)
+			pending.get('b.txt')!.config.onUploadProgress!({ bytes: 100 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(33.75)
+
+			pending.get('a.txt')!.resolve()
+			await vi.waitFor(() => expect(uploader.statistics.progress).toBe(47.5))
+
+			pending.get('b.txt')!.resolve()
+			await finished
+		})
+
+		it('counts the bytes of a retried request only once', async () => {
+			const pending = holdUploads()
+			const uploader = createUploader()
+			const finished = whenFinished(uploader)
+			await uploader.upload('/a.txt', createFile(100, 'a.txt'))
+			await uploader.upload('/b.txt', createFile(100, 'b.txt'))
+			await vi.waitFor(() => expect(pending.size).toBe(2))
+
+			const { config } = pending.get('a.txt')!
+			config.onUploadProgress!({ bytes: 50 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(22.5)
+			// the retry itself is not reported, the progress of any upload has to take it into account
+			config['axios-retry']!.onRetry!(1, httpError(423), config)
+			pending.get('b.txt')!.config.onUploadProgress!({ bytes: 20 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(9)
+
+			pending.get('a.txt')!.resolve()
+			pending.get('b.txt')!.resolve()
+			await finished
+		})
+
+		it('only counts the uploads queued since the last reset', async () => {
+			const pending = holdUploads()
+			const uploader = createUploader()
+			await uploader.upload('/a.txt', createFile(100, 'a.txt'))
+			await vi.waitFor(() => expect(pending.has('a.txt')).toBe(true))
+			const { onUploadProgress } = pending.get('a.txt')!.config
+			onUploadProgress!({ bytes: 50 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(45)
+
+			uploader.reset()
+			const finished = whenFinished(uploader)
+			await uploader.upload('/b.txt', createFile(300, 'b.txt'))
+			await vi.waitFor(() => expect(pending.has('b.txt')).toBe(true))
+			// a late change of the previous upload must not be counted for the new one
+			onUploadProgress!({ bytes: 50 } as AxiosProgressEvent)
+			pending.get('b.txt')!.config.onUploadProgress!({ bytes: 100 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(30)
+
+			pending.get('b.txt')!.resolve()
+			await finished
+		})
+
+		it('starts over for the next batch once all uploads are finished', async () => {
+			const uploader = createUploader()
+			const firstBatch = whenFinished(uploader)
+			await uploader.upload('/a.txt', createFile(100, 'a.txt'))
+			await firstBatch
+
+			const pending = holdUploads()
+			const secondBatch = whenFinished(uploader)
+			await uploader.upload('/b.txt', createFile(300, 'b.txt'))
+			await vi.waitFor(() => expect(pending.has('b.txt')).toBe(true))
+			pending.get('b.txt')!.config.onUploadProgress!({ bytes: 100 } as AxiosProgressEvent)
+			expect(uploader.statistics.progress).toBe(30)
+
+			pending.get('b.txt')!.resolve()
+			await secondBatch
+		})
+	})
+
+	describe('finished event', () => {
+		it('is dispatched once all uploads ended, including failed and cancelled ones', async () => {
+			const pending = holdUploads()
+			const uploader = createUploader()
+			const finished = vi.fn()
+			uploader.addEventListener('finished', finished)
+			const allFinished = whenFinished(uploader)
+
+			await uploader.upload('/a.txt', createFile(100, 'a.txt'))
+			const b = await uploader.upload('/b.txt', createFile(100, 'b.txt'))
+			const c = await uploader.upload('/c.txt', createFile(100, 'c.txt'))
+			await vi.waitFor(() => expect(pending.size).toBe(3))
+
+			pending.get('a.txt')!.reject(httpError(500))
+			b.cancel()
+			await vi.waitFor(() => expect(b.status).toBe(UploadStatus.CANCELLED))
+			expect(finished).not.toHaveBeenCalled()
+			expect(uploader.queue).toHaveLength(3)
+
+			pending.get('c.txt')!.resolve()
+			await allFinished
+			expect(finished).toHaveBeenCalledOnce()
+			expect(c.status).toBe(UploadStatus.FINISHED)
+			expect(uploader.queue).toEqual([])
+		})
+
+		it('is dispatched for a batch upload with files skipped by the conflict resolution', async () => {
+			// the directory already exists, so conflicts need to be resolved
+			vi.mocked(axios.head).mockResolvedValue({})
+			const callback = vi.fn<ConflictsCallback>(async () => ({ 'a.txt': 'a.txt' }))
+
+			const uploader = createUploader()
+			const finished = whenFinished(uploader)
+			const uploads = await uploader.batchUpload('/dir', [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')], { callback })
+			await finished
+
+			// the skipped upload never starts, so it does not report its end
+			expect(uploads.map((upload) => upload.status)).toEqual([UploadStatus.FINISHED, UploadStatus.CANCELLED, UploadStatus.FINISHED])
+		})
 	})
 })
 
@@ -405,4 +526,23 @@ function createUploader(): Uploader {
  */
 function whenFinished(uploader: Uploader): Promise<void> {
 	return new Promise((resolve) => uploader.addEventListener('finished', () => resolve(), { once: true }))
+}
+
+/**
+ * Keep all upload requests pending until the test settles them.
+ * Aborted requests are rejected like real requests.
+ *
+ * @return The pending requests by the name of the uploaded file
+ */
+function holdUploads(): Map<string, { config: AxiosRequestConfig, resolve: () => void, reject: (error: unknown) => void }> {
+	const pending = new Map()
+	vi.mocked(axios.request).mockImplementation((config) => new Promise((resolve, reject) => {
+		if (config.method !== 'PUT') {
+			resolve({} as AxiosResponse)
+			return
+		}
+		pending.set(config.url!.split('/').at(-1), { config, resolve: () => resolve({} as AxiosResponse), reject })
+		config.signal?.addEventListener?.('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+	}))
+	return pending
 }

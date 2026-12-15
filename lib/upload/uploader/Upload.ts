@@ -26,6 +26,23 @@ export const UploadStatus = Object.freeze({
 
 export type TUploadStatus = typeof UploadStatus[keyof typeof UploadStatus]
 
+/**
+ * Listener for changes of an upload, called with the differences of its total bytes,
+ * of its uploaded bytes and of the number of unfinished uploads (-1 when it ends).
+ */
+export type UploadChangeListener = (totalBytes: number, uploadedBytes: number, unfinished: number) => void
+
+/**
+ * Check if the upload has ended with the given status (successfully or not).
+ *
+ * @param status - The status of the upload
+ */
+export function isFinalStatus(status: TUploadStatus): boolean {
+	return status === UploadStatus.FINISHED
+		|| status === UploadStatus.CANCELLED
+		|| status === UploadStatus.FAILED
+}
+
 interface UploadEvents {
 	finished: CustomEvent<IUpload>
 	progress: CustomEvent<IUpload>
@@ -85,6 +102,15 @@ export abstract class Upload<CustomOpts = object> extends TypedEventTarget<Uploa
 	#abortController = new AbortController()
 	protected readonly options: IUploadOptions & CustomOpts
 
+	private _status: TUploadStatus = UploadStatus.INITIALIZED
+	private _totalBytes: number = 0
+	private _uploadedBytes: number = -1
+
+	/**
+	 * Listener informed about every change of the bytes and the status of this upload
+	 */
+	public onChange?: UploadChangeListener
+
 	protected constructor(options: Partial<IUploadOptions> & CustomOpts) {
 		super()
 		this.options = {
@@ -100,6 +126,33 @@ export abstract class Upload<CustomOpts = object> extends TypedEventTarget<Uploa
 	 * This is *not* URL encoded, it is encoded when the upload requests are made.
 	 */
 	public abstract source: string
+
+	get status(): TUploadStatus {
+		return this._status
+	}
+
+	set status(status: TUploadStatus) {
+		this.onChange?.(0, 0, Number(isFinalStatus(this._status)) - Number(isFinalStatus(status)))
+		this._status = status
+	}
+
+	get totalBytes(): number {
+		return this._totalBytes
+	}
+
+	set totalBytes(bytes: number) {
+		this.onChange?.(bytes - this._totalBytes, 0, 0)
+		this._totalBytes = bytes
+	}
+
+	get uploadedBytes(): number {
+		return this._uploadedBytes
+	}
+
+	set uploadedBytes(bytes: number) {
+		this.onChange?.(0, bytes - this._uploadedBytes, 0)
+		this._uploadedBytes = bytes
+	}
 
 	get signal(): AbortSignal {
 		return this.#abortController.signal
