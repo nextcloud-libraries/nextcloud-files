@@ -82,6 +82,9 @@ export function sortNodes(nodes: readonly INode[], options: FilesSortingOptions 
 		// 2: Sort folders first if sorting by name
 		...(sortingOptions.sortFoldersFirst ? [(v: INode) => v.type !== 'folder'] : []),
 		// 3: Use sorting mode if NOT basename (to be able to use display name too)
+		// NOTE: A folder's size or a custom attribute may be unavailable. When both
+		// the property and attribute are undefined, orderBy currently compares
+		// them as the string "undefined" using locale-aware collation.
 		...(sortingOptions.sortingMode !== FilesSortingMode.Name ? [(v: INode) => v[sortingOptions.sortingMode] ?? v.attributes[sortingOptions.sortingMode]] : []),
 		// 4: Use display name if available, fallback to name
 		(v: INode) => basename(v),
