@@ -193,8 +193,6 @@ describe('sortNodes', () => {
 			sortingOrder: 'desc' as const,
 		}
 
-		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Size })).toEqual(['x', 'b', 'z', 'y', 'a'])
-		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Modified })).toEqual(['x', 'z', 'b', 'y', 'a'])
 		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Size })).toEqual(['x', 'b', 'm', 'z', 'y', 'a'])
 		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Modified })).toEqual(['x', 'm', 'z', 'b', 'y', 'a'])
 	})
