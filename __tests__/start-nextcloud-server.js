@@ -27,5 +27,4 @@ async function start() {
 async function stop() {
 	process.stderr.write('Stopping Nextcloud server…\n')
 	await stopNextcloud()
-	process.exit(0)
 }
