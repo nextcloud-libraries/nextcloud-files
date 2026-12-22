@@ -6,7 +6,8 @@
 import type { FileStat } from 'webdav'
 
 import { beforeAll, describe, expect, test } from 'vitest'
-import { getRemoteURL, getRootPath, resultToNode } from '../../lib/dav/dav.ts'
+import { resultToNode } from '../../lib/dav/dav.ts'
+import { getRemoteURL, getRootPath } from '../../lib/dav/davRemote.ts'
 import { setPublicShare } from '../helpers.ts'
 
 beforeAll(() => {
