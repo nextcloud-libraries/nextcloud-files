@@ -154,4 +154,12 @@ describe('orderBy', () => {
 		expect(ordered[3].text).toBe('Wednesday')
 		// the rest can be in any order
 	})
+
+	test('Does not mutate the input collection', () => {
+		const input = ['c', 'a', 'b']
+
+		orderBy(input)
+
+		expect(input).toEqual(['c', 'a', 'b'])
+	})
 })

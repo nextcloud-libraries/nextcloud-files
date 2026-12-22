@@ -178,14 +178,23 @@ describe('sortNodes', () => {
 		expect(sortNodes(array, { sortFoldersFirst: true, sortFavoritesFirst: true })).toEqual(['c', 'b', 'a'])
 	})
 
-	test('Can sort favorites before folders', () => {
-		const array = [
-			file('a', 500, 100),
-			folder('b', 100, 100),
-			file('c', 100, 500, true),
+	test('Keeps favorites before folders when sorting descending by size or mtime', () => {
+		const nodes = [
+			file('a', 40, 400),
+			file('z', 5, 300, true),
+			folder('y', 20, 200),
+			file('b', 15, 350, true),
+			folder('x', 30, 300, true),
+			file('m', 10, 250, true),
 		]
+		const options = {
+			sortFavoritesFirst: true,
+			sortFoldersFirst: true,
+			sortingOrder: 'desc' as const,
+		}
 
-		expect(sortNodes(array, { sortFoldersFirst: true, sortFavoritesFirst: true })).toEqual(['c', 'b', 'a'])
+		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Size })).toEqual(['x', 'b', 'm', 'z', 'y', 'a'])
+		expect(sortNodes(nodes, { ...options, sortingMode: FilesSortingMode.Modified })).toEqual(['x', 'm', 'z', 'b', 'y', 'a'])
 	})
 
 	test('Sort nodes (with default mode) descending', () => {
@@ -309,13 +318,29 @@ describe('sortNodes', () => {
 		)).toEqual(['file.a', 'file.b', 'file.c', 'file.d'])
 	})
 
-	test('Can sort by random attribute', () => {
-		const array = [
-			file('a', 500, 100, false, { order: 3 }),
-			file('b', 100, 100, false, { order: 2 }),
-			file('c', 100, 500, false, { order: 1 }),
+	test('Breaks size and mtime ties by name in the requested direction', () => {
+		const nodes = [
+			file('c', 10, 100),
+			file('b', 10, 100),
+			file('d', 10, 100),
+			file('a', 20, 200),
 		]
 
-		expect(sortNodes(array, { sortingMode: 'order' })).toEqual(['c', 'b', 'a'])
+		expect(sortNodes(nodes, { sortingMode: FilesSortingMode.Size })).toEqual(['b', 'c', 'd', 'a'])
+		expect(sortNodes(nodes, { sortingMode: FilesSortingMode.Size, sortingOrder: 'desc' })).toEqual(['a', 'd', 'c', 'b'])
+		expect(sortNodes(nodes, { sortingMode: FilesSortingMode.Modified })).toEqual(['a', 'b', 'c', 'd'])
+		expect(sortNodes(nodes, { sortingMode: FilesSortingMode.Modified, sortingOrder: 'desc' })).toEqual(['d', 'c', 'b', 'a'])
+	})
+
+	test('Sorts by a custom attribute in both directions, including zero', () => {
+		const nodes = [
+			file('b', 100, 100, false, { order: 2 }),
+			file('d', 100, 100, false, { order: 0 }),
+			file('a', 100, 100, false, { order: 3 }),
+			file('c', 100, 100, false, { order: 1 }),
+		]
+
+		expect(sortNodes(nodes, { sortingMode: 'order' })).toEqual(['d', 'c', 'b', 'a'])
+		expect(sortNodes(nodes, { sortingMode: 'order', sortingOrder: 'desc' })).toEqual(['a', 'b', 'c', 'd'])
 	})
 })
