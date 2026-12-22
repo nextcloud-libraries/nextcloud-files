@@ -47,10 +47,16 @@ export function orderBy<T>(collection: readonly T[], identifiers?: IdentifierFn<
 		},
 	)
 
-	return [...collection].sort((a, b) => {
-		for (const [index, identifier] of identifiers.entries()) {
+	// Compute the stringified sort keys once per element instead of on every comparison.
+	// Like Array.prototype.sort, undefined elements (and holes) are not passed to the identifiers but moved to the end.
+	const keyed = collection
+		.filter((element) => element !== undefined)
+		.map((element) => ({ element, keys: identifiers.map((identifier) => stringify(identifier(element))) }))
+
+	const sorted: T[] = keyed.sort((a, b) => {
+		for (let index = 0; index < sorting.length; index++) {
 			// Get the local compare of stringified value a and b
-			const value = collator.compare(stringify(identifier(a)), stringify(identifier(b)))
+			const value = collator.compare(a.keys[index], b.keys[index])
 			// If they do not match return the order
 			if (value !== 0) {
 				return value * sorting[index]
@@ -59,5 +65,10 @@ export function orderBy<T>(collection: readonly T[], identifiers?: IdentifierFn<
 		}
 		// If all are equal we need to return equality
 		return 0
-	})
+	}).map(({ element }) => element)
+
+	while (sorted.length < collection.length) {
+		sorted.push(undefined as T)
+	}
+	return sorted
 }

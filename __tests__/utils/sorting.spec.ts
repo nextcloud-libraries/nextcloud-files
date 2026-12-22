@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { orderBy } from '../../lib/utils/sorting.ts'
 
 describe('orderBy', () => {
@@ -153,5 +153,38 @@ describe('orderBy', () => {
 		expect(ordered[0].text).toBe('Monday')
 		expect(ordered[3].text).toBe('Wednesday')
 		// the rest can be in any order
+	})
+
+	test('Each identifier is only evaluated once per element', () => {
+		const array = Array.from({ length: 50 }, (_, index) => ({ name: `file ${(index * 7) % 50}`, mtime: new Date(index * 1000) }))
+		const nameIdentifier = vi.fn((v: typeof array[number]) => v.name)
+		const mtimeIdentifier = vi.fn((v: typeof array[number]) => v.mtime)
+
+		const ordered = orderBy(array, [mtimeIdentifier, nameIdentifier], ['desc'])
+
+		expect(ordered).toEqual([...array].reverse())
+		expect(mtimeIdentifier).toHaveBeenCalledTimes(array.length)
+		expect(nameIdentifier).toHaveBeenCalledTimes(array.length)
+	})
+
+	test('Elements with equal values keep their original order regardless of the direction', () => {
+		const array = [
+			{ text: 'b1', value: 'b' },
+			{ text: 'a1', value: 'a' },
+			{ text: 'b2', value: 'b' },
+			{ text: 'a2', value: 'a' },
+			{ text: 'b3', value: 'b' },
+		]
+
+		expect(orderBy(array, [(v) => v.value]).map((v) => v.text)).toEqual(['a1', 'a2', 'b1', 'b2', 'b3'])
+		expect(orderBy(array, [(v) => v.value], ['desc']).map((v) => v.text)).toEqual(['b1', 'b2', 'b3', 'a1', 'a2'])
+	})
+
+	test('Undefined elements are moved to the end without being passed to the identifiers', () => {
+		const array = [{ value: 'b' }, undefined, { value: 'a' }, undefined]
+		const identifier = vi.fn((v: typeof array[number]) => v!.value)
+
+		expect(orderBy(array, [identifier], ['desc'])).toEqual([{ value: 'b' }, { value: 'a' }, undefined, undefined])
+		expect(identifier).toHaveBeenCalledTimes(2)
 	})
 })
