@@ -4,7 +4,7 @@
  */
 
 import type { IFolder } from '../../node/folder.ts'
-import type { IUpload } from './Upload.ts'
+import type { IUpload, Upload } from './Upload.ts'
 import type { ConflictsCallback } from './UploadFileTree.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -17,7 +17,7 @@ import logger from '../../utils/logger.ts'
 import { getMaxChunksSize, getMaxParallelUploads } from '../utils/config.ts'
 import { Directory } from '../utils/fileTree.ts'
 import { Eta } from './Eta.ts'
-import { UploadStatus } from './Upload.ts'
+import { isFinalStatus, UploadStatus } from './Upload.ts'
 import { UploadFile } from './UploadFile.ts'
 import { UploadFileTree } from './UploadFileTree.ts'
 
@@ -111,7 +111,13 @@ export class Uploader extends TypedEventTarget<UploaderEventsMap> {
 	#eta = new Eta()
 	#destinationFolder: IFolder
 	#customHeaders: Map<string, string> = new Map()
-	#uploadQueue: IUpload[] = []
+	#uploadQueue: (Upload & IUpload)[] = []
+	/** Sum of the total bytes of all queued uploads */
+	#totalBytes = 0
+	/** Sum of the uploaded bytes of all queued uploads */
+	#uploadedBytes = 0
+	/** Number of queued uploads that have not yet ended */
+	#unfinishedUploads = 0
 	#jobQueue: PQueue = new PQueue({
 		concurrency: getMaxParallelUploads(),
 	})
@@ -257,12 +263,16 @@ export class Uploader extends TypedEventTarget<UploaderEventsMap> {
 
 	public reset() {
 		for (const upload of this.#uploadQueue) {
+			upload.onChange = undefined
 			if (upload.status !== UploadStatus.FINISHED && upload.status !== UploadStatus.FAILED) {
 				upload.cancel()
 			}
 		}
 
 		this.#uploadQueue = []
+		this.#totalBytes = 0
+		this.#uploadedBytes = 0
+		this.#unfinishedUploads = 0
 		this.#jobQueue.clear()
 		// Resume the (now empty) job queue so a reset always returns to the IDLE
 		// state — otherwise a reset while paused would leave the uploader stuck
@@ -406,9 +416,7 @@ export class Uploader extends TypedEventTarget<UploaderEventsMap> {
 	 * @param event - The progress event of an upload
 	 */
 	#onProgress(event: CustomEvent<IUpload>) {
-		const totalBytes = this.#uploadQueue.reduce((acc, upload) => acc + upload.totalBytes, 0)
-		const uploadedBytes = this.#uploadQueue.reduce((acc, upload) => acc + upload.uploadedBytes, 0)
-		this.#eta.update(uploadedBytes, totalBytes)
+		this.#eta.update(this.#uploadedBytes, this.#totalBytes)
 		this.dispatchTypedEvent('uploadProgress', new CustomEvent('uploadProgress', { detail: event.detail }))
 	}
 
@@ -424,12 +432,7 @@ export class Uploader extends TypedEventTarget<UploaderEventsMap> {
 		this.#onProgress(event)
 		this.dispatchTypedEvent('uploadFinished', new CustomEvent('uploadFinished', { detail: event.detail }))
 
-		const finalStates = [
-			UploadStatus.FINISHED,
-			UploadStatus.CANCELLED,
-			UploadStatus.FAILED,
-		] as number[]
-		if (this.#uploadQueue.every((upload) => finalStates.includes(upload.status))) {
+		if (this.#unfinishedUploads === 0) {
 			await this.#jobQueue.onIdle()
 			this.dispatchTypedEvent('finished', new CustomEvent('finished'))
 			this.reset()
@@ -437,11 +440,19 @@ export class Uploader extends TypedEventTarget<UploaderEventsMap> {
 	}
 
 	/**
-	 * Attach progress listeners to an upload.
+	 * Attach progress listeners to an upload and add it to the totals of all queued uploads.
 	 *
 	 * @param upload - The upload to attach listeners to
 	 */
-	#attachEventListeners(upload: IUpload) {
+	#attachEventListeners(upload: Upload & IUpload) {
+		this.#totalBytes += upload.totalBytes
+		this.#uploadedBytes += upload.uploadedBytes
+		this.#unfinishedUploads += isFinalStatus(upload.status) ? 0 : 1
+		upload.onChange = (totalBytes, uploadedBytes, unfinished) => {
+			this.#totalBytes += totalBytes
+			this.#uploadedBytes += uploadedBytes
+			this.#unfinishedUploads += unfinished
+		}
 		upload.addEventListener('progress', this.#onProgress.bind(this))
 		upload.addEventListener('finished', this.#onFinished.bind(this))
 	}
