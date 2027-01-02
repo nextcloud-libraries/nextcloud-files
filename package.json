@@ -57,7 +57,7 @@
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
     "@nextcloud/capabilities": "^1.2.1",
-    "@nextcloud/l10n": "^3.5.0",
+    "@nextcloud/l10n": "^4.0.0",
     "@nextcloud/logger": "^3.0.3",
     "@nextcloud/paths": "^3.1.0",
     "@nextcloud/router": "^3.2.0",
